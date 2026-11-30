@@ -1,0 +1,262 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "A grocery or household item available in the Near by Store catalog.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 150
+        },
+        "brand": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "category": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "sellingPrice": {
+          "type": "number"
+        },
+        "mrp": {
+          "type": "number"
+        },
+        "rating": {
+          "type": "number"
+        },
+        "ratingCount": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 400000
+        },
+        "artworkKey": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "brand",
+        "category",
+        "unit",
+        "sellingPrice",
+        "mrp",
+        "rating",
+        "ratingCount",
+        "createdAt"
+      ]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "A product category displayed in the storefront filter bar and admin product form.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "sortOrder": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "name", "sortOrder", "createdAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "A customer grocery order with delivery slot, payment metadata, and itemized invoice lines.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "invoiceNumber": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 40
+        },
+        "customerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "customerMobile": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 16
+        },
+        "customerEmail": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "deliveryAddress": {
+          "type": "object"
+        },
+        "deliverySlot": {
+          "type": "string",
+          "enum": ["morning", "evening"]
+        },
+        "deliverySlotLabel": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 40
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["cod", "upi", "card"]
+        },
+        "paymentDetailLabel": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "items": {
+          "type": "array"
+        },
+        "subtotal": {
+          "type": "number"
+        },
+        "deliveryFee": {
+          "type": "number"
+        },
+        "totalSavings": {
+          "type": "number"
+        },
+        "grandTotal": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Confirmed", "Packed", "Out for Delivery", "Delivered"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "invoiceNumber",
+        "customerId",
+        "customerName",
+        "customerMobile",
+        "deliveryAddress",
+        "deliverySlot",
+        "deliverySlotLabel",
+        "paymentMethod",
+        "paymentDetailLabel",
+        "items",
+        "subtotal",
+        "deliveryFee",
+        "totalSavings",
+        "grandTotal",
+        "status",
+        "createdAt"
+      ]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated customer profile and saved delivery address.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "mobile": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "savedAddress": {
+          "type": "object"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "name"]
+    }
+  },
+  "firestore": {
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Publicly readable catalog products managed by the store admin."
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Publicly readable store categories managed by the store admin."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Customer orders containing delivery PII, readable by owner or admin, status updatable by admin."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private customer profile and saved address restricted to the owning user or admin."
+    }
+  }
+}

@@ -1,0 +1,240 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Global Hardened Helpers
+    // -------------------------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isAdminEmailVerified() {
+      return isSignedIn() &&
+        request.auth.token.email_verified == true && (
+          request.auth.token.email == 'admin@nearbystore.com' ||
+          request.auth.token.email == 'nagendraarika2488@gmail.com'
+        );
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        isAdminEmailVerified() ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isNonEmptyString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    // -------------------------------------------------------------------------
+    // Validation Blueprints
+    // -------------------------------------------------------------------------
+    function isValidCategory(data) {
+      return data.keys().hasAll(['id', 'name', 'sortOrder', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'name', 'sortOrder', 'createdAt']) &&
+        isValidId(data.id) &&
+        isNonEmptyString(data.name, 2, 80) &&
+        data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 10000 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidProduct(data) {
+      return data.keys().hasAll([
+          'id', 'name', 'brand', 'category', 'unit',
+          'sellingPrice', 'mrp', 'rating', 'ratingCount', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'name', 'brand', 'category', 'unit',
+          'sellingPrice', 'mrp', 'rating', 'ratingCount',
+          'imageUrl', 'artworkKey', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isNonEmptyString(data.name, 2, 150) &&
+        isNonEmptyString(data.brand, 1, 80) &&
+        isNonEmptyString(data.category, 2, 80) &&
+        isNonEmptyString(data.unit, 1, 50) &&
+        data.sellingPrice is number && data.sellingPrice > 0 && data.sellingPrice <= 1000000 &&
+        data.mrp is number && data.mrp >= data.sellingPrice && data.mrp <= 1000000 &&
+        data.rating is number && data.rating >= 0 && data.rating <= 5 &&
+        isNonEmptyString(data.ratingCount, 1, 20) &&
+        (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 400000)) &&
+        (!('artworkKey' in data) || (data.artworkKey is string && data.artworkKey.size() <= 40)) &&
+        data.createdAt is timestamp &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidDeliveryAddress(addr) {
+      return addr is map &&
+        addr.keys().hasAll(['fullName', 'mobile', 'houseNo', 'street', 'landmark', 'city', 'pincode']) &&
+        addr.keys().hasOnly(['fullName', 'mobile', 'houseNo', 'street', 'landmark', 'city', 'pincode']) &&
+        isNonEmptyString(addr.fullName, 2, 100) &&
+        isNonEmptyString(addr.mobile, 10, 16) &&
+        isNonEmptyString(addr.houseNo, 1, 150) &&
+        isNonEmptyString(addr.street, 1, 150) &&
+        addr.landmark is string && addr.landmark.size() <= 150 &&
+        isNonEmptyString(addr.city, 1, 80) &&
+        addr.pincode is string && addr.pincode.matches('^[0-9]{6}$');
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+          'id', 'invoiceNumber', 'customerId', 'customerName', 'customerMobile',
+          'deliveryAddress', 'deliverySlot', 'deliverySlotLabel',
+          'paymentMethod', 'paymentDetailLabel', 'items',
+          'subtotal', 'deliveryFee', 'totalSavings', 'grandTotal', 'status', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'invoiceNumber', 'customerId', 'customerName', 'customerMobile', 'customerEmail',
+          'deliveryAddress', 'deliverySlot', 'deliverySlotLabel',
+          'paymentMethod', 'paymentDetailLabel', 'items',
+          'subtotal', 'deliveryFee', 'totalSavings', 'grandTotal', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isNonEmptyString(data.invoiceNumber, 5, 40) &&
+        isValidId(data.customerId) &&
+        isNonEmptyString(data.customerName, 2, 100) &&
+        isNonEmptyString(data.customerMobile, 10, 16) &&
+        (!('customerEmail' in data) || (data.customerEmail is string && data.customerEmail.size() <= 150)) &&
+        isValidDeliveryAddress(data.deliveryAddress) &&
+        data.deliverySlot in ['morning', 'evening'] &&
+        isNonEmptyString(data.deliverySlotLabel, 5, 40) &&
+        data.paymentMethod in ['cod', 'upi', 'card'] &&
+        isNonEmptyString(data.paymentDetailLabel, 2, 100) &&
+        data.items is list && data.items.size() >= 1 && data.items.size() <= 100 &&
+        data.items[0] is map &&
+        data.subtotal is number && data.subtotal > 0 && data.subtotal <= 1000000 &&
+        data.deliveryFee is number && data.deliveryFee >= 0 && data.deliveryFee <= 1000 &&
+        data.totalSavings is number && data.totalSavings >= 0 && data.totalSavings <= 1000000 &&
+        data.grandTotal is number && data.grandTotal > 0 && data.grandTotal <= 1001000 &&
+        data.status in ['Confirmed', 'Packed', 'Out for Delivery', 'Delivered'] &&
+        data.createdAt is timestamp &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'name']) &&
+        data.keys().hasOnly(['uid', 'name', 'mobile', 'email', 'savedAddress', 'updatedAt']) &&
+        data.uid == userId &&
+        isNonEmptyString(data.name, 1, 100) &&
+        (!('mobile' in data) || (data.mobile is string && data.mobile.size() <= 16)) &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 150)) &&
+        (!('savedAddress' in data) || isValidDeliveryAddress(data.savedAddress)) &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection Rules
+    // -------------------------------------------------------------------------
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isOwner(adminId);
+      allow list, write: if false;
+    }
+
+    match /categories/{categoryId} {
+      allow get: if isValidId(categoryId);
+      allow list: if true;
+      allow create: if isValidId(categoryId) &&
+        isAdmin() &&
+        isValidCategory(incoming()) &&
+        incoming().id == categoryId &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(categoryId) &&
+        isAdmin() &&
+        isValidCategory(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(categoryId) && isAdmin();
+    }
+
+    match /products/{productId} {
+      allow get: if isValidId(productId);
+      allow list: if true;
+      allow create: if isValidId(productId) &&
+        isAdmin() &&
+        isValidProduct(incoming()) &&
+        incoming().id == productId &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(productId) &&
+        isAdmin() &&
+        isValidProduct(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'brand', 'category', 'unit', 'sellingPrice', 'mrp', 'imageUrl', 'artworkKey', 'updatedAt'
+        ]);
+      allow delete: if isValidId(productId) && isAdmin();
+    }
+
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && (
+        isAdmin() ||
+        (isSignedIn() && existing().customerId == request.auth.uid)
+      );
+      allow list: if isAdminEmailVerified() || (
+        isSignedIn() && resource.data.customerId == request.auth.uid
+      );
+      allow create: if isValidId(orderId) &&
+        isValidOrder(incoming()) &&
+        incoming().id == orderId && (
+          (isSignedIn() &&
+            incoming().customerId == request.auth.uid &&
+            incoming().status == 'Confirmed' &&
+            incoming().createdAt == request.time) ||
+          isAdmin()
+        );
+      allow update: if isValidId(orderId) &&
+        isAdmin() &&
+        isValidOrder(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().customerId == existing().customerId &&
+        incoming().invoiceNumber == existing().invoiceNumber &&
+        incoming().grandTotal == existing().grandTotal &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isValidId(orderId) && isAdmin();
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if false;
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        (!('updatedAt' in incoming()) || incoming().updatedAt == request.time);
+      allow update: if isValidId(userId) &&
+        (isOwner(userId) || isAdmin()) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        (!('updatedAt' in incoming()) || incoming().updatedAt == request.time) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'mobile', 'email', 'savedAddress', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+  }
+}

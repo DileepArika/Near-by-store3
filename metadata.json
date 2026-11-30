@@ -1,0 +1,6 @@
+{
+  "name": "Near by Store",
+  "description": "Your trusted neighborhood general store for daily groceries, dairy, beverages, household care, and personal essentials.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
