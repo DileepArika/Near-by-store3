@@ -6,7 +6,7 @@
 export interface DirtyDozenCase {
   id: number;
   name: string;
-  collection: 'products' | 'categories' | 'orders' | 'users';
+  collection: 'products' | 'categories' | 'orders' | 'users' | 'storeSettings';
   operation: 'create' | 'update' | 'get' | 'list';
   payload: Record<string, unknown>;
   expectedOutcome: 'PERMISSION_DENIED';
@@ -121,5 +121,14 @@ export const DIRTY_DOZEN_TESTS: DirtyDozenCase[] = [
     payload: { id: 'prod_price', sellingPrice: 500, mrp: 200 },
     expectedOutcome: 'PERMISSION_DENIED',
     enforcedByRule: 'isValidProduct(data) -> data.mrp >= data.sellingPrice',
+  },
+  {
+    id: 13,
+    name: 'Non-Admin Overwriting Store UPI ID',
+    collection: 'storeSettings',
+    operation: 'update',
+    payload: { id: 'payment', upiId: 'attacker@ybl', merchantName: 'Fake Store' },
+    expectedOutcome: 'PERMISSION_DENIED',
+    enforcedByRule: 'storeSettings allow create, update: if isAdmin() && isValidStorePaymentSettings(incoming())',
   },
 ];

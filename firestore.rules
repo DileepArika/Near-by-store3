@@ -145,6 +145,18 @@ service cloud.firestore {
         (!('updatedAt' in data) || data.updatedAt is timestamp);
     }
 
+    function isValidStorePaymentSettings(data) {
+      return data.keys().hasAll(['id', 'upiId', 'merchantName', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'upiId', 'merchantName', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.upiId is string &&
+        data.upiId.size() >= 5 &&
+        data.upiId.size() <= 100 &&
+        data.upiId.matches('^[a-zA-Z0-9._\\-]{2,}@[a-zA-Z0-9]{2,}$') &&
+        isNonEmptyString(data.merchantName, 2, 80) &&
+        data.updatedAt is timestamp;
+    }
+
     // -------------------------------------------------------------------------
     // Collection Rules
     // -------------------------------------------------------------------------
@@ -235,6 +247,23 @@ service cloud.firestore {
           'name', 'mobile', 'email', 'savedAddress', 'updatedAt'
         ]);
       allow delete: if false;
+    }
+
+    match /storeSettings/{settingId} {
+      allow get: if isValidId(settingId);
+      allow list: if false;
+      allow create: if isValidId(settingId) &&
+        isAdmin() &&
+        isValidStorePaymentSettings(incoming()) &&
+        incoming().id == settingId &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(settingId) &&
+        isAdmin() &&
+        isValidStorePaymentSettings(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['upiId', 'merchantName', 'updatedAt']);
+      allow delete: if isValidId(settingId) && isAdmin();
     }
   }
 }

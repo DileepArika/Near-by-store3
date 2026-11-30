@@ -110,7 +110,13 @@ export function formatFirebaseError(error: unknown): string {
   const raw = error instanceof Error ? error.message : String(error);
 
   if (raw.includes('auth/operation-not-allowed')) {
-    return 'This sign-in method is not enabled in Firebase Console yet. Enable Email/Password and Phone authentication under Authentication -> Sign-in method.';
+    return 'This sign-in method is not enabled in Firebase Console yet. Enable Email/Password under Authentication -> Sign-in method, or use Continue with Google.';
+  }
+  if (raw.includes('auth/popup-closed-by-user') || raw.includes('auth/cancelled-popup-request')) {
+    return 'Google sign-in was cancelled. Please try again.';
+  }
+  if (raw.includes('auth/popup-blocked')) {
+    return 'Sign-in pop-up was blocked by your browser. Please allow pop-ups for this site and try again.';
   }
   if (raw.includes('auth/invalid-credential') || raw.includes('auth/wrong-password')) {
     return 'Invalid email or password. Please check your credentials and try again.';
@@ -134,7 +140,7 @@ export function formatFirebaseError(error: unknown): string {
     return 'Too many attempts. Please wait a moment before trying again.';
   }
   if (raw.includes('auth/captcha-check-failed') || raw.includes('auth/unauthorized-domain')) {
-    return 'Phone verification domain is not authorized. Add this domain under Firebase Console -> Authentication -> Settings -> Authorized domains.';
+    return 'Sign-in domain is not authorized. Add this domain under Firebase Console -> Authentication -> Settings -> Authorized domains.';
   }
   if (raw.includes('permission-denied') || raw.includes('Missing or insufficient permissions')) {
     return 'Permission denied by Firestore rules. If you are an Admin, ensure your admin email is verified or listed in the admins collection.';

@@ -7,6 +7,7 @@
 4. **Immutable Order Financials & Timestamps**: Once an order is created with `createdAt == request.time`, `customerId`, `invoiceNumber`, `grandTotal`, and `createdAt` cannot be modified.
 5. **Strict User Profile Isolation**: Documents in `/users/{userId}` are readable and writable only when `request.auth.uid == userId` (or `isAdmin()`), and cannot contain privilege escalation fields (`role`, `isAdmin`).
 6. **Verified Admin Email Protection**: Any admin email check (`admin@nearbystore.com` or runtime admin) mandates `request.auth.token.email_verified == true` alongside `/admins/{uid}` membership lookup.
+7. **Admin-Only Store Payment Settings**: Store UPI ID and merchant name in `/storeSettings/{settingId}` are single-document readable (`get`) for checkout QR generation, with `list` disabled and all writes (`create`, `update`, `delete`) strictly limited to `isAdmin()` with strict UPI handle regex validation.
 
 ## 2. The "Dirty Dozen" Adversarial Payloads
 1. **Shadow Field Injection on Order**: Creating an order with an extra `"isPaid": true` or `"adminOverride": true` field -> Rejected by `keys().hasOnly(...)`.

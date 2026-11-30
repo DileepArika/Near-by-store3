@@ -18,8 +18,8 @@ export function CategoryBar({
       aria-label="Product categories"
       className="no-print bg-white border-b border-[#E5E7EB]"
     >
-      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-2.5">
+      <div className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8">
+        <div className="flex items-center gap-5 sm:gap-7 overflow-x-auto no-scrollbar snap-x">
           {categories.map((category) => {
             const isActive = selectedCategory === category;
             const count = categoryCounts[category] ?? 0;
@@ -30,19 +30,19 @@ export function CategoryBar({
                 type="button"
                 onClick={() => onSelectCategory(category)}
                 aria-pressed={isActive}
-                className={`inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D9488] ${
+                className={`snap-start relative inline-flex items-center gap-1.5 py-2.5 sm:py-3 text-xs sm:text-sm whitespace-nowrap shrink-0 border-b-[2.5px] transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D9488] ${
                   isActive
-                    ? 'bg-[#0D9488] text-white border-[#0D9488]'
-                    : 'bg-white text-[#374151] border-[#E5E7EB] hover:bg-[#F4F6F8] hover:text-[#111827]'
+                    ? 'border-[#0D9488] text-[#0D9488] font-bold'
+                    : 'border-transparent text-[#4B5563] hover:text-[#111827] font-medium'
                 }`}
               >
                 <span>{category}</span>
                 <span
-                  className={`text-xs tabular-nums ${
-                    isActive ? 'text-white/90' : 'text-[#6B7280]'
+                  className={`hidden sm:inline text-[11px] tabular-nums ${
+                    isActive ? 'text-[#0D9488]/80' : 'text-[#9CA3AF]'
                   }`}
                 >
-                  {count}
+                  ({count})
                 </span>
               </button>
             );

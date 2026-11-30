@@ -1,4 +1,4 @@
-import { FormEvent, useMemo, useState } from 'react';
+import { FormEvent, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   BarChart3,
@@ -7,18 +7,21 @@ import {
   FolderPlus,
   IndianRupee,
   LayoutGrid,
+  Loader2,
   LogOut,
   Package,
   Pencil,
   Plus,
+  QrCode,
   RotateCcw,
   Search,
   ShoppingBag,
   Trash2,
   X,
 } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
 import { getDiscountPercent } from '../data/products';
-import { Order, OrderStatus, Product } from '../types';
+import { Order, OrderStatus, Product, StorePaymentSettings } from '../types';
 import { Logo } from './Logo';
 import { ProductArtwork } from './ProductArtwork';
 import { ProductFormModal } from './ProductFormModal';
@@ -29,6 +32,7 @@ interface AdminDashboardProps {
   categories: string[];
   orders: Order[];
   isFirestoreCatalogEmpty: boolean;
+  storePaymentSettings: StorePaymentSettings | null;
   onAddCategory: (
     categoryName: string
   ) => Promise<{ ok: boolean; error?: string }>;
@@ -37,12 +41,16 @@ interface AdminDashboardProps {
   ) => Promise<void>;
   onDeleteProduct: (productId: string) => Promise<void>;
   onUpdateOrderStatus: (orderId: string, status: OrderStatus) => Promise<void>;
+  onSaveStorePaymentSettings: (settings: {
+    upiId: string;
+    merchantName: string;
+  }) => Promise<{ ok: boolean; error?: string }>;
   onResetDemoData: () => Promise<void>;
   onViewCustomerStore: () => void;
   onAdminLogout: () => Promise<void> | void;
 }
 
-type AdminSection = 'overview' | 'products' | 'categories';
+type AdminSection = 'overview' | 'products' | 'categories' | 'payments';
 
 const ORDER_STATUSES: OrderStatus[] = [
   'Confirmed',
@@ -61,10 +69,12 @@ export function AdminDashboard({
   categories,
   orders,
   isFirestoreCatalogEmpty,
+  storePaymentSettings,
   onAddCategory,
   onSaveProduct,
   onDeleteProduct,
   onUpdateOrderStatus,
+  onSaveStorePaymentSettings,
   onResetDemoData,
   onViewCustomerStore,
   onAdminLogout,
@@ -72,6 +82,22 @@ export function AdminDashboard({
   const [activeSection, setActiveSection] = useState<AdminSection>('overview');
   const [isResetConfirmOpen, setIsResetConfirmOpen] = useState(false);
   const [resetFeedback, setResetFeedback] = useState(false);
+
+  // Store UPI / Payment Settings form state
+  const [storeUpiId, setStoreUpiId] = useState(storePaymentSettings?.upiId || '');
+  const [storeMerchantName, setStoreMerchantName] = useState(
+    storePaymentSettings?.merchantName || 'Near by Store'
+  );
+  const [isSavingPayment, setIsSavingPayment] = useState(false);
+  const [paymentError, setPaymentError] = useState<string | null>(null);
+  const [paymentSavedMsg, setPaymentSavedMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (storePaymentSettings) {
+      setStoreUpiId(storePaymentSettings.upiId);
+      setStoreMerchantName(storePaymentSettings.merchantName);
+    }
+  }, [storePaymentSettings]);
 
   // Orders filter state
   const [orderSearch, setOrderSearch] = useState('');
@@ -195,16 +221,40 @@ export function AdminDashboard({
     setIsProductModalOpen(true);
   };
 
+  const handlePaymentSettingsSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setPaymentError(null);
+    setPaymentSavedMsg(null);
+    setIsSavingPayment(true);
+    try {
+      const res = await onSaveStorePaymentSettings({
+        upiId: storeUpiId,
+        merchantName: storeMerchantName,
+      });
+      if (!res.ok) {
+        setPaymentError(res.error || 'Could not save UPI settings.');
+        return;
+      }
+      setPaymentSavedMsg(
+        `Saved! All customer QR payments will now go directly to ${storeUpiId.trim()}.`
+      );
+    } finally {
+      setIsSavingPayment(false);
+    }
+  };
+
   const navItems: { id: AdminSection; label: string; icon: typeof BarChart3 }[] = [
     { id: 'overview', label: 'Overview & Orders', icon: BarChart3 },
     { id: 'products', label: 'Products & Inventory', icon: Package },
     { id: 'categories', label: 'Categories', icon: LayoutGrid },
+    { id: 'payments', label: 'Payment & UPI', icon: QrCode },
   ];
 
   const sectionTitles: Record<AdminSection, string> = {
     overview: 'Sales Analytics & Customer Orders',
     products: 'Product & Inventory Management',
     categories: 'Category Management',
+    payments: 'Store UPI & QR Payment Settings',
   };
 
   return (
@@ -411,6 +461,21 @@ export function AdminDashboard({
           {/* SECTION 1: OVERVIEW & RECENT ORDERS */}
           {activeSection === 'overview' && (
             <>
+              {!storePaymentSettings?.upiId && (
+                <div className="px-4 py-3 bg-[#FFFBEB] border border-[#FDE68A] rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs sm:text-sm text-[#92400E]">
+                  <span>
+                    <strong>Store UPI ID not set:</strong> Add your real GPay / PhonePe / Paytm UPI ID so customer QR payments go directly to your bank account.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setActiveSection('payments')}
+                    className="px-3.5 py-1.5 text-xs font-semibold text-white bg-[#0D9488] hover:bg-[#0F766E] rounded-md whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    Configure Store UPI
+                  </button>
+                </div>
+              )}
+
               {/* 3 High-Contrast KPI Cards */}
               <section aria-label="Sales analytics overview">
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -882,6 +947,147 @@ export function AdminDashboard({
                     ))}
                   </tbody>
                 </table>
+              </section>
+            </div>
+          )}
+
+          {/* SECTION 4: STORE PAYMENT & UPI SETTINGS */}
+          {activeSection === 'payments' && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              <section className="lg:col-span-7 bg-white border border-[#E5E7EB] rounded-lg p-5 sm:p-6">
+                <div className="flex items-center gap-2.5 pb-4 border-b border-[#E5E7EB]">
+                  <QrCode className="w-5 h-5 text-[#0D9488]" aria-hidden="true" />
+                  <div>
+                    <h2 className="text-base font-bold text-[#111827]">
+                      Store UPI Receiving Account
+                    </h2>
+                    <p className="text-xs text-[#6B7280]">
+                      Customer QR Code & UPI payments at checkout will be credited directly to this UPI ID
+                    </p>
+                  </div>
+                </div>
+
+                <form onSubmit={handlePaymentSettingsSubmit} className="mt-5 space-y-4">
+                  {paymentError && (
+                    <div
+                      role="alert"
+                      className="px-3.5 py-2.5 bg-[#FEF2F2] border border-[#FECACA] rounded-lg text-xs font-medium text-[#B91C1C]"
+                    >
+                      {paymentError}
+                    </div>
+                  )}
+                  {paymentSavedMsg && (
+                    <div
+                      role="status"
+                      className="px-3.5 py-2.5 bg-[#F0FDFA] border border-[#99F6E4] rounded-lg text-xs font-medium text-[#0F766E]"
+                    >
+                      {paymentSavedMsg}
+                    </div>
+                  )}
+
+                  <div>
+                    <label
+                      htmlFor="store-merchant-name"
+                      className="block text-xs font-semibold text-[#374151] mb-1.5"
+                    >
+                      Store / Merchant Display Name *
+                    </label>
+                    <input
+                      id="store-merchant-name"
+                      type="text"
+                      maxLength={80}
+                      value={storeMerchantName}
+                      onChange={(e) => {
+                        setStoreMerchantName(e.target.value);
+                        setPaymentError(null);
+                      }}
+                      placeholder="Near by Store"
+                      className="w-full h-10 px-3 bg-white border border-[#E5E7EB] rounded-lg text-sm text-[#111827] focus:outline-none focus:border-[#0D9488] focus:ring-2 focus:ring-[#0D9488]/20"
+                      required
+                    />
+                    <p className="mt-1 text-[11px] text-[#6B7280]">
+                      Shown inside the customer&apos;s UPI app when they scan your QR code.
+                    </p>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="store-upi-id"
+                      className="block text-xs font-semibold text-[#374151] mb-1.5"
+                    >
+                      Store UPI ID (GPay / PhonePe / Paytm) *
+                    </label>
+                    <input
+                      id="store-upi-id"
+                      type="text"
+                      maxLength={100}
+                      value={storeUpiId}
+                      onChange={(e) => {
+                        setStoreUpiId(e.target.value);
+                        setPaymentError(null);
+                      }}
+                      placeholder="e.g. 9876543210@ybl or nearbystore@okicici"
+                      className="w-full h-10 px-3 bg-white border border-[#E5E7EB] rounded-lg text-sm text-[#111827] focus:outline-none focus:border-[#0D9488] focus:ring-2 focus:ring-[#0D9488]/20"
+                      required
+                    />
+                    <p className="mt-1 text-[11px] text-[#6B7280]">
+                      Enter your own bank-linked UPI handle. Direct UPI transfers have zero commission.
+                    </p>
+                  </div>
+
+                  <div className="p-3.5 bg-[#F9FAFB] border border-[#E5E7EB] rounded-lg text-xs text-[#4B5563] leading-relaxed">
+                    <strong className="text-[#111827]">How verification works:</strong> When a customer pays using your QR code, they can enter their 12-digit UTR / Transaction Reference ID at checkout. You can verify the credited amount in your GPay/PhonePe/bank app and see the UTR in <strong>Overview &amp; Orders</strong> before packing.
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={isSavingPayment}
+                    className="h-10 px-5 inline-flex items-center justify-center gap-2 text-sm font-semibold text-white bg-[#0D9488] hover:bg-[#0F766E] disabled:opacity-60 rounded-lg transition-colors cursor-pointer"
+                  >
+                    {isSavingPayment && (
+                      <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                    )}
+                    <span>{isSavingPayment ? 'Saving...' : 'Save Store UPI Settings'}</span>
+                  </button>
+                </form>
+              </section>
+
+              <section className="lg:col-span-5 bg-white border border-[#E5E7EB] rounded-lg p-5 sm:p-6 text-center">
+                <h3 className="text-sm font-bold text-[#111827]">
+                  Live Checkout QR Preview
+                </h3>
+                <p className="text-xs text-[#6B7280] mt-0.5">
+                  Test scanning with your phone camera or UPI app
+                </p>
+
+                <div className="mt-5 inline-flex p-4 bg-white border border-[#E5E7EB] rounded-lg">
+                  {storeUpiId.trim() &&
+                  /^[a-zA-Z0-9._-]{2,}@[a-zA-Z0-9]{2,}$/.test(storeUpiId.trim()) ? (
+                    <QRCodeSVG
+                      value={`upi://pay?pa=${storeUpiId.trim()}&pn=${encodeURIComponent(
+                        storeMerchantName.trim() || 'Near by Store'
+                      )}&cu=INR`}
+                      size={176}
+                      level="M"
+                      bgColor="#FFFFFF"
+                      fgColor="#111827"
+                    />
+                  ) : (
+                    <div className="w-44 h-44 flex flex-col items-center justify-center bg-[#F4F6F8] rounded text-xs text-[#6B7280] px-4">
+                      <QrCode className="w-8 h-8 text-[#9CA3AF] mb-2" />
+                      <span>Enter a valid UPI ID to preview your live store QR</span>
+                    </div>
+                  )}
+                </div>
+
+                <div className="mt-4">
+                  <p className="text-sm font-bold text-[#111827]">
+                    {storeMerchantName.trim() || 'Near by Store'}
+                  </p>
+                  <p className="text-xs font-medium text-[#0D9488] mt-0.5">
+                    {storeUpiId.trim() || 'No UPI ID saved yet'}
+                  </p>
+                </div>
               </section>
             </div>
           )}

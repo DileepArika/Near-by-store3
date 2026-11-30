@@ -31,6 +31,7 @@ import { CategoryBar } from './components/CategoryBar';
 import { CheckoutPage } from './components/CheckoutPage';
 import { Header } from './components/Header';
 import { InvoiceView } from './components/InvoiceView';
+import { MobileBottomNav } from './components/MobileBottomNav';
 import { OrdersView } from './components/OrdersView';
 import { ProductCard } from './components/ProductCard';
 import { ToastBanner, ToastMessage } from './components/ToastBanner';
@@ -61,6 +62,7 @@ import {
   PaymentMethod,
   Product,
   SortOption,
+  StorePaymentSettings,
 } from './types';
 import {
   STORAGE_KEYS,
@@ -134,6 +136,8 @@ export default function App() {
   const [productsLoaded, setProductsLoaded] = useState(false);
 
   const [orders, setOrders] = useState<Order[]>([]);
+  const [storePaymentSettings, setStorePaymentSettings] =
+    useState<StorePaymentSettings | null>(null);
 
   // Active shopping cart persisted locally per browser
   const [cart, setCart] = useState<CartItem[]>(() =>
@@ -305,6 +309,39 @@ export default function App() {
 
     return () => unsubscribe();
   }, [showToast]);
+
+  // Real-time Firestore listener for Store UPI / Payment Settings
+  useEffect(() => {
+    if (!isFirebaseConfigured) return;
+
+    const unsubscribe = onSnapshot(
+      doc(db, 'storeSettings', 'payment'),
+      (snap) => {
+        if (!snap.exists()) {
+          setStorePaymentSettings(null);
+          return;
+        }
+        const data = snap.data();
+        if (typeof data.upiId === 'string' && data.upiId.trim()) {
+          setStorePaymentSettings({
+            upiId: data.upiId.trim(),
+            merchantName:
+              typeof data.merchantName === 'string' && data.merchantName.trim()
+                ? data.merchantName.trim()
+                : 'Near by Store',
+            updatedAt: data.updatedAt ? timestampToIso(data.updatedAt) : undefined,
+          });
+        } else {
+          setStorePaymentSettings(null);
+        }
+      },
+      (err) => {
+        console.warn('Store payment settings listener error:', OperationType.GET, err);
+      }
+    );
+
+    return () => unsubscribe();
+  }, []);
 
   // Real-time Firestore listener for Orders (scoped by role)
   useEffect(() => {
@@ -834,6 +871,47 @@ export default function App() {
     }
   };
 
+  const handleSaveStorePaymentSettings = async (settings: {
+    upiId: string;
+    merchantName: string;
+  }): Promise<{ ok: boolean; error?: string }> => {
+    const cleanUpi = settings.upiId.trim();
+    const cleanMerchant = settings.merchantName.trim();
+
+    if (
+      cleanUpi.length < 5 ||
+      cleanUpi.length > 100 ||
+      !/^[a-zA-Z0-9._-]{2,}@[a-zA-Z0-9]{2,}$/.test(cleanUpi)
+    ) {
+      return {
+        ok: false,
+        error: 'Please enter a valid UPI ID (e.g. yourshop@okicici or 9876543210@ybl).',
+      };
+    }
+
+    if (cleanMerchant.length < 2 || cleanMerchant.length > 80) {
+      return {
+        ok: false,
+        error: 'Store display name must be between 2 and 80 characters.',
+      };
+    }
+
+    try {
+      await setDoc(doc(db, 'storeSettings', 'payment'), {
+        id: 'payment',
+        upiId: cleanUpi,
+        merchantName: cleanMerchant,
+        updatedAt: serverTimestamp(),
+      });
+      showToast('success', `Store UPI ID (${cleanUpi}) saved to Firestore.`);
+      return { ok: true };
+    } catch (err) {
+      const msg = formatFirebaseError(err);
+      showToast('error', msg);
+      return { ok: false, error: msg };
+    }
+  };
+
   const handleResetDemoData = async () => {
     try {
       const [existingProducts, existingCategories, existingOrders] =
@@ -935,10 +1013,12 @@ export default function App() {
           categories={categories}
           orders={orders}
           isFirestoreCatalogEmpty={isFirestoreCatalogEmpty}
+          storePaymentSettings={storePaymentSettings}
           onAddCategory={handleAddCategory}
           onSaveProduct={handleSaveProduct}
           onDeleteProduct={handleDeleteProduct}
           onUpdateOrderStatus={handleUpdateOrderStatus}
+          onSaveStorePaymentSettings={handleSaveStorePaymentSettings}
           onResetDemoData={handleResetDemoData}
           onViewCustomerStore={() => setCurrentView('store')}
           onAdminLogout={handleAdminLogout}
@@ -986,15 +1066,15 @@ export default function App() {
             categoryCounts={categoryCounts}
           />
 
-          <main className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
+          <main className="flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-6 lg:px-8 py-3.5 sm:py-6">
             {/* Clean Store Catalog Header & Controls */}
             <section
               aria-label="Store catalog summary"
-              className="bg-white border border-[#E5E7EB] rounded-lg px-4 sm:px-5 py-3.5 mb-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+              className="bg-white border border-[#E5E7EB] rounded-lg px-3.5 sm:px-5 py-3 sm:py-3.5 mb-3.5 sm:mb-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3"
             >
               <div>
                 <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-                  <h1 className="text-lg sm:text-xl font-bold text-[#111827]">
+                  <h1 className="text-base sm:text-xl font-bold text-[#111827]">
                     {selectedCategory === 'All Items'
                       ? 'Daily Essentials & Groceries'
                       : selectedCategory}
@@ -1007,19 +1087,18 @@ export default function App() {
                       : ''}
                   </span>
                 </div>
-                <p className="mt-1 inline-flex items-center gap-1.5 text-xs text-[#4B5563]">
+                <p className="mt-1 inline-flex items-center gap-1.5 text-[11px] sm:text-xs text-[#4B5563]">
                   <Truck
-                    className="w-3.5 h-3.5 text-[#0D9488]"
+                    className="w-3.5 h-3.5 text-[#0D9488] shrink-0"
                     aria-hidden="true"
                   />
                   <span>
-                    Free neighborhood delivery on orders ₹499 and above · Morning
-                    & Evening slots available
+                    Free delivery on orders ₹499+ · Morning & Evening slots
                   </span>
                 </p>
               </div>
 
-              <div className="flex items-center gap-2.5 self-start sm:self-auto shrink-0">
+              <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0">
                 <label
                   htmlFor="sort-products"
                   className="text-xs font-medium text-[#4B5563] whitespace-nowrap"
@@ -1040,10 +1119,10 @@ export default function App() {
               </div>
             </section>
 
-            {/* Product Grid: 4 columns on desktop, 2 on mobile */}
+            {/* Product Grid: 2 columns on mobile, 3 on tablet, 4 on desktop */}
             {filteredProducts.length > 0 ? (
               <section aria-label="Products">
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-5">
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4 lg:gap-5">
                   {filteredProducts.map((product) => (
                     <ProductCard
                       key={product.id}
@@ -1088,6 +1167,7 @@ export default function App() {
         <CheckoutPage
           customer={currentUser}
           items={cart}
+          storePaymentSettings={storePaymentSettings}
           onBackToStore={() => setCurrentView('store')}
           onSaveAddress={handleSaveAddress}
           onPlaceOrder={handlePlaceOrder}
@@ -1114,8 +1194,8 @@ export default function App() {
         />
       )}
 
-      <footer className="no-print bg-white border-t border-[#E5E7EB] mt-8">
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#6B7280]">
+      <footer className="no-print bg-white border-t border-[#E5E7EB] mt-8 pb-24 md:pb-0">
+        <div className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#6B7280]">
           <p>
             © {new Date().getFullYear()} Near by Store · Neighborhood General
             Store
@@ -1172,6 +1252,30 @@ export default function App() {
         }}
         onAuthComplete={handleAuthComplete}
         contextMessage={authContextMessage}
+      />
+
+      <MobileBottomNav
+        currentView={currentView}
+        cartItemCount={totalCartItems}
+        currentUser={currentUser}
+        isAdminLoggedIn={isAdminLoggedIn}
+        categories={categories}
+        selectedCategory={selectedCategory}
+        categoryCounts={categoryCounts}
+        onResetHome={handleResetHome}
+        onSelectCategory={setSelectedCategory}
+        onOpenOrders={() => {
+          setCurrentView('orders');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+        onOpenLogin={() => {
+          setPendingAuthAction(null);
+          setAuthContextMessage(null);
+          setIsAuthModalOpen(true);
+        }}
+        onLogout={handleLogout}
+        onOpenCart={() => setIsCartOpen(true)}
+        onOpenAdminPortal={handleOpenAdminPortal}
       />
 
       <ToastBanner toast={toast} onDismiss={() => setToast(null)} />

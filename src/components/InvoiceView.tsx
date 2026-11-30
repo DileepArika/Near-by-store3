@@ -26,7 +26,7 @@ export function InvoiceView({
   };
 
   return (
-    <main className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+    <main className="flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-8">
       {/* Order Confirmation Banner (Hidden on Print) */}
       <div className="no-print max-w-3xl mx-auto mb-5 bg-[#F0FDFA] border border-[#99F6E4] rounded-lg p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-start gap-3">
@@ -69,7 +69,7 @@ export function InvoiceView({
         className="print-invoice-sheet max-w-3xl mx-auto bg-white border border-[#E5E7EB] rounded-lg overflow-hidden"
       >
         {/* Store Header & GSTIN */}
-        <div className="px-6 py-5 border-b border-[#E5E7EB] flex flex-col sm:flex-row sm:items-start justify-between gap-4 bg-[#F9FAFB]">
+        <div className="px-4 sm:px-6 py-4 sm:py-5 border-b border-[#E5E7EB] flex flex-col sm:flex-row sm:items-start justify-between gap-4 bg-[#F9FAFB]">
           <div>
             <Logo />
             <p className="mt-2.5 text-xs text-[#4B5563] leading-relaxed">
@@ -96,7 +96,7 @@ export function InvoiceView({
         </div>
 
         {/* Metadata Grid: Billed To + Delivery & Payment Info */}
-        <div className="px-6 py-5 border-b border-[#E5E7EB] grid grid-cols-1 sm:grid-cols-2 gap-5 text-sm">
+        <div className="px-4 sm:px-6 py-4 sm:py-5 border-b border-[#E5E7EB] grid grid-cols-1 sm:grid-cols-2 gap-5 text-sm">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">
               Billed & Delivered To
@@ -178,7 +178,7 @@ export function InvoiceView({
         </div>
 
         {/* Summary Totals */}
-        <div className="px-6 py-5 border-t border-[#E5E7EB] bg-[#F9FAFB] flex flex-col sm:flex-row sm:items-end justify-between gap-5">
+        <div className="px-4 sm:px-6 py-4 sm:py-5 border-t border-[#E5E7EB] bg-[#F9FAFB] flex flex-col sm:flex-row sm:items-end justify-between gap-5">
           <div className="text-xs text-[#6B7280] space-y-1 max-w-xs">
             <p className="font-semibold text-[#374151]">
               Declaration & Store Terms

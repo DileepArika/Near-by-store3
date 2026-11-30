@@ -90,6 +90,12 @@ export interface Order {
   status: OrderStatus;
 }
 
+export interface StorePaymentSettings {
+  upiId: string;
+  merchantName: string;
+  updatedAt?: string;
+}
+
 export type AppView =
   | 'store'
   | 'checkout'
